@@ -161,7 +161,7 @@ function Kiosk({ ex }: { ex: Exhibit }) {
       <div className="flex min-h-0 flex-1 flex-col gap-4 lg:col-span-6 lg:col-start-7">
         {/* a cut-out, so it hangs straight in the water with no frame */}
         <Surface delay={0.25} className="hidden min-h-0 flex-[4] lg:block">
-          <Fit ratio={1259 / 708} place="left-0 top-0">
+          <Fit ratio={1259 / 708} place="right-0 top-0">
             <Image
               src="/about/banners.png"
               alt="Translucent banners hanging at the entrance, each with fragments of a local or global social movement"
@@ -172,7 +172,7 @@ function Kiosk({ ex }: { ex: Exhibit }) {
           </Fit>
         </Surface>
         <Surface delay={0.35} className="min-h-[22svh] flex-1 lg:min-h-0 lg:flex-[5]">
-          <Fit ratio={1451 / 1084} place="left-0 top-0 lg:top-auto lg:bottom-0">
+          <Fit ratio={1451 / 1084} place="right-0 top-0 lg:top-auto lg:bottom-0">
             <Photo
               src="/about/kiosk.jpg"
               alt="The Dive Deep kiosk on its stand, a printed sticker curling from its printer"
