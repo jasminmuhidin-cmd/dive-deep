@@ -22,8 +22,8 @@ const EXHIBITS: Exhibit[] = [
     id: "kiosk",
     title: "Find words for what weighs on you",
     body: [
-      "You enter beneath translucent, flowing banners: waves of local and global social movements. Each carries a fragment rather than a whole story, enough to prompt reflection while leaving room for your own reading.",
-      "At the kiosk, you anonymously write down something that worries you, why it matters and how heavy it feels. It prints as a sticker: yours to keep, or to add to a growing wall of shared concerns on your way out.",
+      "You walk in beneath rows of translucent banners, each carrying fragments of local and global social movements. They don\u2019t tell the whole story, just enough to get you thinking about what matters to you.",
+      "At the kiosk, you type out something that worries you, why it worries you and how heavy it feels. It\u2019s anonymous. Your worry prints as a sticker that you can keep, or leave on the wall with everyone else\u2019s on your way out.",
     ],
     href: "/kiosk",
     cta: "Visit the kiosk",
@@ -32,7 +32,7 @@ const EXHIBITS: Exhibit[] = [
     id: "projection",
     title: "Uncover the worries beneath the surface",
     body: [
-      "Further in, water ripples across the walls and follows your every movement. Reach out and the surface parts to reveal a worry left by someone who stood there before you. Settle in, read and stay with these thoughts for as long as you like.",
+      "Further in, water ripples across the walls and follows you as you move. Touch it to reveal a worry someone else has left behind. Take a seat and stay as long as you like.",
     ],
     href: "/projection",
     cta: "Step into the water",
@@ -41,8 +41,8 @@ const EXHIBITS: Exhibit[] = [
     id: "archive",
     title: "Return to the water whenever you need",
     body: [
-      "On your way out, tap your phone on the glowing light and the water comes home with you. Online, you dive from the surface into the depths, opening the fish that drift past to read others\u2019 worries and leave a reply.",
-      "On days when there feels like too much to care about, come back to find your concerns mirrored in your community, and a reminder that caring is worth the energy it takes.",
+      "On your way out, tap your phone on the light to get a link to the Dive Deep website. Scroll to dive deeper into the water, and click on the fish to read other people\u2019s worries and leave a comment.",
+      "Come back whenever you need to. On the days it all feels like too much, you might find someone in your community worrying about the same thing.",
     ],
     href: "/",
     cta: "Enter the archive",
@@ -126,8 +126,8 @@ function Landing({ wide }: { wide: boolean }) {
           </Surface>
           <Surface delay={0.2}>
             <p className="mt-5 font-body text-justify text-[0.95rem] leading-snug text-white/85 [hyphens:none] sm:text-base lg:mt-6 lg:text-sm xl:text-base">
-              You care about what&rsquo;s happening in the world, but the constant stream of it online can leave
-              you exhausted, disconnected and unsure how to help.
+              Young adults care about social issues, but constant digital exposure can lead to emotional fatigue,
+              disconnection and uncertainty about how to participate.
             </p>
           </Surface>
         </div>
@@ -154,8 +154,9 @@ function Landing({ wide }: { wide: boolean }) {
         <div data-flow="about" className="flex items-end justify-between gap-8">
           <Surface delay={0.35} className="w-full max-w-[24rem] sm:max-w-[28rem] lg:w-[min(26vw,24rem)]">
             <p className="font-body text-justify text-[0.95rem] leading-snug text-white/85 [hyphens:none] sm:text-base lg:text-sm xl:text-base">
-              Dive Deep is an immersive, interactive installation that gives you space to voice your concerns about
-              the world, meet the perspectives of others and recognise the care you share.
+              Dive Deep is an immersive, interactive installation that creates space for young adults to express
+              their concerns about the world, engage with others&rsquo; perspectives and recognise the care they
+              share.
             </p>
           </Surface>
           <Surface delay={0.5} className="font-body hidden text-right text-xs leading-relaxed tracking-wide text-white/35 lg:block">
