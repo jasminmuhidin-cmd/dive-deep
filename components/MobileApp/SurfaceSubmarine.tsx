@@ -61,6 +61,64 @@ export function MosaicSubmarine({ width = 64, fast = false }: { width?: number; 
   );
 }
 
+/** The bobbing submarine, its bubbles and label — shared by both placements */
+function SubmarineBody({ ascending }: { ascending: boolean }) {
+  return (
+    <>
+      <span className="dive-sub-bob relative block">
+        <motion.span
+          className="block text-[var(--fish)] transition-colors duration-700"
+          // nose on the left, so tilting anticlockwise points it up
+          animate={{ rotate: ascending ? -24 : 0 }}
+          transition={{ type: "spring", stiffness: 60, damping: 12 }}
+        >
+          <MosaicSubmarine fast={ascending} />
+        </motion.span>
+        {/* bubbles trailing off the propeller */}
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className="dive-sub-bubble absolute right-0 top-1/2 block h-1 w-1 rounded-full border border-white/80 bg-white/30"
+            style={{ animationDelay: `${i * 0.5}s`, animationDuration: ascending ? "0.7s" : "1.6s" }}
+            aria-hidden
+          />
+        ))}
+      </span>
+      <span className="mt-1 flex items-center gap-0.5 tracking-[0.04em] opacity-75 transition group-hover:opacity-100">
+        <ArrowUp className="h-3 w-3" aria-hidden />
+        {ascending ? "surfacing" : "surface"}
+      </span>
+    </>
+  );
+}
+
+/**
+ * The same submarine, resting in a page's footer rather than floating in the
+ * corner. Tapped, it tilts its nose up and carries you back to the surface.
+ */
+export function FooterSubmarine({ className = "" }: { className?: string }) {
+  const { scrollY } = useScroll();
+  const [ascending, setAscending] = useState(false);
+
+  useMotionValueEvent(scrollY, "change", (y) => {
+    if (y < 8) setAscending(false);
+  });
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setAscending(true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }}
+      aria-label="Back to the surface"
+      className={`group mx-auto flex flex-col items-center rounded-2xl p-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${className}`}
+    >
+      <SubmarineBody ascending={ascending} />
+    </button>
+  );
+}
+
 /**
  * A little submarine waiting in the corner once you've dived. Tapped, it
  * tilts its nose up and carries you back to the surface.
@@ -93,29 +151,7 @@ export default function SurfaceSubmarine() {
           exit={{ opacity: 0, x: -24 }}
           transition={{ duration: 0.6, ease: "easeOut" }}
         >
-          <span className="dive-sub-bob relative block">
-            <motion.span
-              className="block text-[var(--fish)] transition-colors duration-700"
-              // nose on the left, so tilting anticlockwise points it up
-              animate={{ rotate: ascending ? -24 : 0 }}
-              transition={{ type: "spring", stiffness: 60, damping: 12 }}
-            >
-              <MosaicSubmarine fast={ascending} />
-            </motion.span>
-            {/* bubbles trailing off the propeller */}
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className="dive-sub-bubble absolute right-0 top-1/2 block h-1 w-1 rounded-full border border-white/80 bg-white/30"
-                style={{ animationDelay: `${i * 0.5}s`, animationDuration: ascending ? "0.7s" : "1.6s" }}
-                aria-hidden
-              />
-            ))}
-          </span>
-          <span className="mt-1 flex items-center gap-0.5 tracking-[0.04em] opacity-75 transition group-hover:opacity-100">
-            <ArrowUp className="h-3 w-3" aria-hidden />
-            {ascending ? "surfacing" : "surface"}
-          </span>
+          <SubmarineBody ascending={ascending} />
         </motion.button>
       )}
     </AnimatePresence>

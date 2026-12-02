@@ -15,19 +15,27 @@ export type TeamMember = {
 /** Strip the protocol so links read the way they're printed in the mockup. */
 const pretty = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
-export default function Team({ members }: { members: TeamMember[] }) {
-  return (
-    <div>
-      <Surface>
-        <h2 className="mb-16 font-sans text-3xl font-light text-white/90 sm:mb-20 sm:text-4xl">Our Team</h2>
-      </Surface>
+const LINK =
+  "underline underline-offset-4 decoration-white/30 transition-colors duration-500 hover:text-white hover:decoration-white";
 
-      <ul className="grid grid-cols-1 gap-x-8 gap-y-16 sm:grid-cols-2 lg:grid-cols-4">
+export default function Team({ members, heading }: { members: TeamMember[]; heading: string }) {
+  return (
+    <div className="flex flex-1 flex-col justify-center py-6">
+      {/* The particle stream ends by pooling against this heading (see FlowPath),
+          so it sits outside the rising animation to keep its position stable. */}
+      <div className="text-center">
+        <div data-flow="invite" className="inline-block">
+          <Surface>
+            <h2 className={heading}>Our Team</h2>
+          </Surface>
+        </div>
+      </div>
+
+      <ul className="mt-12 grid grid-cols-1 gap-x-8 gap-y-14 sm:grid-cols-2 lg:mt-[min(4rem,6svh)] lg:grid-cols-4">
         {members.map((m, i) => (
           <li key={m.email}>
-            <Surface delay={0.12 * i} className="flex flex-col items-center text-center">
-              {/* portrait */}
-              <div className="relative aspect-square w-full max-w-[15rem] rounded-full">
+            <Surface delay={0.1 + 0.1 * i} className="flex flex-col items-center text-center">
+              <div className="relative aspect-square w-full max-w-[13rem] lg:max-w-[min(13rem,26svh)]">
                 <Image
                   src={m.photo}
                   alt={`Portrait of ${m.name}`}
@@ -37,30 +45,18 @@ export default function Team({ members }: { members: TeamMember[] }) {
                 />
               </div>
 
-              <h3 className="team-name mt-8 text-2xl tracking-[0.12em] text-white sm:text-[1.7rem]">{m.name}</h3>
-              <p className="mt-3 max-w-[14rem] font-sans text-base font-semibold leading-snug text-white/90">
-                {m.degree}
-              </p>
+              <h3 className="font-body mt-6 text-xl font-bold tracking-[-0.01em] text-white">{m.name}</h3>
+              <p className="font-body mt-1 text-sm text-white/60">{m.degree}</p>
 
-              <div className="mt-6 flex flex-col items-center gap-3 font-sans text-sm text-white/75">
+              <div className="font-body mt-4 flex flex-col items-center gap-1.5 text-[13px] text-white/75">
                 <a href={`mailto:${m.email}`} className="break-all transition-colors duration-500 hover:text-white">
                   {m.email}
                 </a>
-                <a
-                  href={m.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="max-w-[14rem] break-all underline underline-offset-4 decoration-white/40 transition-colors duration-500 hover:text-white hover:decoration-white"
-                >
+                <a href={m.linkedin} target="_blank" rel="noopener noreferrer" className={LINK}>
                   LinkedIn
                 </a>
                 {m.website && (
-                  <a
-                    href={m.website}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline underline-offset-4 decoration-white/40 transition-colors duration-500 hover:text-white hover:decoration-white"
-                  >
+                  <a href={m.website} target="_blank" rel="noopener noreferrer" className={LINK}>
                     {pretty(m.website)}
                   </a>
                 )}

@@ -342,12 +342,18 @@ function Intro({
 
   return (
     <section className="relative">
+      {/* placed exactly as on the about page: full width, about-gutter margins, floating over the hero */}
+      <DiveNav
+        onSearch={onSearch}
+        className="about-gutter absolute inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-30"
+      />
       {/* one screen and half the guide fish tall, so only the fish's top half peeks up at the foot of the screen */}
       <div
         className={`${EDGE_FRAME} flex flex-col pt-[calc(env(safe-area-inset-top)+0.5rem)]`}
         style={{ minHeight: `calc(100svh + ${GUIDE_BOX / 2}px)` }}
       >
-        <DiveNav onSearch={onSearch} />
+        {/* holds the nav's height so the hero below sits where it did */}
+        <div aria-hidden className="h-11 shrink-0" />
 
         <motion.div className={`${TITLE_FRAME} mt-[6svh]`} {...fade(0)}>
           <OutlineLogo />

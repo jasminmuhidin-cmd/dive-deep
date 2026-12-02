@@ -16,13 +16,13 @@ export default function DiveNav({
   className = "",
   tone = "default",
 }: DiveNavProps) {
-  const linkClass = `flex min-h-11 items-center tracking-[0.04em] transition hover:opacity-60 ${
+  const linkClass = `flex min-h-11 items-center text-[12px] tracking-[0.04em] transition hover:opacity-60 ${
     tone === "light" ? "text-white/85" : ""
   }`;
   const searchClass = "-mr-3 grid h-11 w-11 place-items-center rounded-full transition hover:opacity-60";
 
   return (
-    <nav aria-label="Main" className={`flex items-center justify-between ${className}`}>
+    <nav aria-label="Main" className={`font-body flex items-center justify-between bg-transparent ${className}`}>
       <Link href="/" className={linkClass}>
         home
       </Link>

@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
  * parent `<main>`, so it follows the real layout at every screen size. The
  * route is sampled once on the CPU into a float texture (position + tangent
  * every few pixels). All motion (flow, turbulence, ripples, the pointer
- * pushing particles aside) happens in the vertex shader.
+ * blowing grains away) happens in the vertex shader.
  */
 
 type Pt = [number, number];
@@ -21,6 +21,8 @@ const TEX_W = 1024;
 const RIPPLE_SLOTS = 4;
 const RING_PER_SLOT = 420;
 const RIPPLE_DURATION = 3.4; // seconds
+const GUSTS = 48; // pointer gusts kept alive at once
+const GUST_LIFE = 3.4; // seconds for blown grains to drift home
 
 // ── Route ─────────────────────────────────────────────────────────────────────
 
@@ -76,46 +78,41 @@ function buildRoute(main: HTMLElement): Pt[] | null {
   // …then a long diagonal out of the hero to the right-hand side.
   pts.push([lerp(cx, W * 0.6, 0.5), lerp(cy + 1.55 * r, hero.bottom + 40, 0.5)]);
   pts.push([W * 0.62, hero.bottom + 40]);
-  // Down the right-hand side, past the centred intent…
-  pts.push([W * 0.8, intent.top + intent.height * 0.3]);
-  pts.push([W * 0.84, intent.top + intent.height * 0.72]);
+  // …then back across the open water and down the intent's label column,
+  // clear of the statement on the right…
+  // (on wide screens, between the label column and the statement; on narrow
+  // ones the text fills the width, so the stream hugs the margin)
+  const wide = W >= 1024;
+  const labelX = wide ? intent.left + intent.width * 0.1 : Math.max(intent.left - 12, 8);
+  pts.push([lerp(W * 0.62, labelX, 0.6), lerp(hero.bottom + 40, intent.top, 0.6)]);
+  pts.push([labelX, intent.top + intent.height * 0.3]);
+  pts.push([labelX - 14, intent.top + intent.height * 0.62]);
 
-  // …then across to the left column and station to station: the stream curls
-  // around each exhibit's heading, slips down the outer edge of its text and
-  // crosses the gap to the next one, so the current visibly links all three.
+  // The features pin in place while their three steps scroll past, so the
+  // route follows invisible step markers (one screen each). On wide screens it
+  // runs down the empty column between each station's text and picture; on
+  // narrow ones, down the page margin.
   const plates = rects(main, "plate");
-  const marks = rects(main, "mark");
+  // each step marker says where its layout's empty column is (data-flow-x)
+  const gutters = Array.from(main.querySelectorAll<HTMLElement>('[data-flow="plate"]')).map(
+    (el) => {
+      const x = Number(el.dataset.flowX);
+      return Number.isFinite(x) && el.dataset.flowX ? x : 0.458;
+    },
+  );
   let last: Pt = [exp.left + exp.width * 0.06, exp.top + 48];
-  pts.push(last);
-  let prevBottom = -1;
   plates.forEach((p, i) => {
-    const m = marks[i];
-    if (!m) return;
-    const mx = m.left + m.width / 2;
-    const my = m.top + m.height / 2;
-    const onLeft = mx < p.left + p.width / 2;
-    const edge = onLeft ? Math.max(p.left - 36, 4) : Math.min(p.right + 36, W - 4);
-    const r3 = Math.min(Math.max(m.height * 0.55, 28), 64);
-    const dir = onLeft ? 1 : -1;
-
-    if (prevBottom >= 0) pts.push([lerp(last[0], mx, 0.5), lerp(prevBottom, p.top, 0.5)]);
-    pts.push([mx - dir * r3 * 0.4, m.top - 70]);
-    // the eddy
-    pts.push([mx - dir * r3, my - 0.3 * r3]);
-    pts.push([mx - dir * 0.3 * r3, my + r3]);
-    pts.push([mx + dir * r3, my + 0.1 * r3]);
-    pts.push([mx + dir * 0.2 * r3, my - r3]);
-    pts.push([mx - dir * 0.7 * r3, my - 0.1 * r3]);
-    // and away down the outside edge
-    pts.push([lerp(mx, edge, 0.6), my + r3 * 1.9]);
-    pts.push([edge, lerp(my + r3 * 2, p.bottom, 0.5)]);
-    last = [edge, p.bottom - 30];
+    const x = wide ? p.left + p.width * gutters[i] : Math.max(p.left - 16, 6);
+    const sway = wide ? 9 : 4;
+    pts.push([x - sway, p.top + 24]);
+    pts.push([x + sway, lerp(p.top, p.bottom, 0.36)]);
+    pts.push([x - sway, lerp(p.top, p.bottom, 0.7)]);
+    last = [x, p.bottom - 20];
     pts.push(last);
-    prevBottom = p.bottom;
   });
 
-  // Finally pool into the invitation button, arriving from the side so the
-  // stream skirts the closing line rather than running through it.
+  // Finally pool against the "Our Team" heading, arriving from the side so
+  // the stream skirts the heading rather than running through it.
   const ix = invite.left + invite.width / 2;
   const fromLeft = last[0] < ix;
   const sideX = fromLeft ? Math.max(invite.left - 110, 12) : Math.min(invite.right + 110, W - 12);
@@ -250,7 +247,8 @@ uniform float uScroll;
 uniform vec2 uView;        // viewport, css px
 uniform float uDpr;
 uniform vec4 uRipple[${RIPPLE_SLOTS}]; // x, y, start time, max radius
-uniform vec3 uPointer;     // x, y (document px), strength 0..1
+uniform vec4 uGust[${GUSTS}];    // x, y (document px), start time, strength
+uniform vec2 uGustDir[${GUSTS}]; // direction the pointer was moving
 
 out float vAlpha;
 
@@ -258,6 +256,7 @@ ${NOISE}
 
 const float STEP = ${STEP.toFixed(1)};
 const float DUR = ${RIPPLE_DURATION.toFixed(2)};
+const float GUST_LIFE = ${GUST_LIFE.toFixed(2)};
 
 vec4 fetchPath(float s) {
   float f = clamp(s / STEP, 0.0, uCount - 1.001);
@@ -318,10 +317,35 @@ void main() {
       alpha += band * fade * 0.35;
     }
 
-    // the pointer parts the water
-    vec2 dp = pos - uPointer.xy;
-    float pd = length(dp) + 1e-3;
-    pos += (dp / pd) * exp(-pd * pd / 3600.0) * 22.0 * uPointer.z;
+    // the pointer blows grains away like breath on sand. Each gust remembers
+    // which grains were under it (where this grain sat on the path when the
+    // gust happened), flings them along the pointer's motion, then lets
+    // them drift slowly back into the current.
+    vec2 blow = vec2(0.0);
+    float r3 = fract(r1 * 7.31 + r2 * 3.17 + aSeed.x * 91.7);
+    for (int k = 0; k < ${GUSTS}; k++) {
+      vec4 g = uGust[k];
+      float age = uTime - g.z;
+      if (age < 0.0 || age > GUST_LIFE) continue;
+      vec4 pt = fetchPath(mod(aSeed.x * uLen + g.z * speed, uLen));
+      vec2 Tt = normalize(pt.zw);
+      vec2 then = pt.xy + vec2(-Tt.y, Tt.x) * aSeed.y * 13.0;
+      vec2 d = then - g.xy;
+      float d2 = dot(d, d);
+      if (d2 > 4900.0) continue;
+      float hit = exp(-d2 / 1100.0);
+      vec2 radial = d / (sqrt(d2) + 1.0);
+      vec2 dir = normalize(uGustDir[k] * 1.2 + radial * 0.6 + (vec2(r2, r3) - 0.5) * 1.1 + 1e-4);
+      // grains curl a little as they settle back
+      float curl = (r3 - 0.5) * 1.8 * smoothstep(0.0, 1.6, age);
+      dir = mat2(cos(curl), sin(curl), -sin(curl), cos(curl)) * dir;
+      float burst = 1.0 - exp(-age * 9.0);                  // quick puff out
+      float home = 1.0 - smoothstep(0.18, GUST_LIFE, age);  // slow, eased return
+      blow += dir * hit * g.w * (40.0 + 120.0 * r3 * r3) * burst * home;
+    }
+    blow /= 1.0 + length(blow) / 200.0; // repeated gusts don't fling grains off forever
+    pos += blow;
+    alpha *= 1.0 - 0.3 * smoothstep(16.0, 140.0, length(blow));
   } else {
     // ── ring particles: only visible while their ripple is alive ──
     vec4 rp = uRipple[int(aKind)];
@@ -407,7 +431,8 @@ export default function FlowPath() {
       view: u("uView"),
       dpr: u("uDpr"),
       ripple: u("uRipple"),
-      pointer: u("uPointer"),
+      gust: u("uGust"),
+      gustDir: u("uGustDir"),
     };
     const aSeed = gl.getAttribLocation(prog, "aSeed");
     const aKind = gl.getAttribLocation(prog, "aKind");
@@ -430,6 +455,9 @@ export default function FlowPath() {
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const ripples = new Float32Array(RIPPLE_SLOTS * 4).fill(-100);
+    const gusts = new Float32Array(GUSTS * 4).fill(-100);
+    const gustDirs = new Float32Array(GUSTS * 2);
+    let nextGust = 0;
     let nextSlot = 0;
     let path: ReturnType<typeof samplePath> | null = null;
     let total = 0;
@@ -510,31 +538,49 @@ export default function FlowPath() {
       ripple(path.xy[i * 2], path.xy[i * 2 + 1], 38 + rand() * 46, now);
     };
 
-    // pointer: parts the stream, and sets off a ripple when it touches it
-    const pointer = { x: -1e4, y: -1e4, strength: 0, lastRipple: 0 };
+    // pointer: leaves a trail of gusts that blow the grains it passes over
+    const pointer = { x: NaN, y: NaN, t: 0, vx: 0, vy: 0, gx: NaN, gy: NaN, gt: -1 };
     const start = performance.now();
     const clock = () => ((performance.now() - start) / 1000) * (still ? 0.2 : 1);
-    const onPointer = (e: PointerEvent) => {
-      pointer.x = e.clientX;
-      pointer.y = e.clientY + window.scrollY;
-      pointer.strength = 1;
-      const now = clock();
-      if (!path || still || now - pointer.lastRipple < 1.1) return;
-      for (let i = 0; i < path.count; i += 2) {
-        const dx = path.xy[i * 2] - pointer.x;
-        const dy = path.xy[i * 2 + 1] - pointer.y;
-        if (dx * dx + dy * dy < 22 * 22) {
-          ripple(pointer.x, pointer.y, 46 + rand() * 30, now);
-          pointer.lastRipple = now;
-          break;
-        }
+    const nearPath = (x: number, y: number) => {
+      if (!path) return false;
+      for (let i = 0; i < path.count; i += 3) {
+        const dx = path.xy[i * 2] - x;
+        const dy = path.xy[i * 2 + 1] - y;
+        if (dx * dx + dy * dy < 80 * 80) return true;
       }
+      return false;
+    };
+    const onPointer = (e: PointerEvent) => {
+      const x = e.clientX;
+      const y = e.clientY + window.scrollY;
+      const now = clock();
+      if (!Number.isNaN(pointer.x)) {
+        const dt = Math.max(now - pointer.t, 1 / 240);
+        // smoothed velocity, px/s
+        pointer.vx += ((x - pointer.x) / dt - pointer.vx) * 0.5;
+        pointer.vy += ((y - pointer.y) / dt - pointer.vy) * 0.5;
+      }
+      pointer.x = x;
+      pointer.y = y;
+      pointer.t = now;
+      if (still) return;
+      const speed = Math.hypot(pointer.vx, pointer.vy);
+      const moved = Number.isNaN(pointer.gx) ? Infinity : Math.hypot(x - pointer.gx, y - pointer.gy);
+      if (speed < 40 || moved < 16 || now - pointer.gt < 0.06 || !nearPath(x, y)) return;
+      gusts.set([x, y, now, Math.min(Math.max(speed / 900, 0.35), 1)], nextGust * 4);
+      gustDirs.set([pointer.vx / speed, pointer.vy / speed], nextGust * 2);
+      nextGust = (nextGust + 1) % GUSTS;
+      pointer.gx = x;
+      pointer.gy = y;
+      pointer.gt = now;
     };
     const onLeave = () => {
-      pointer.strength = 0;
+      pointer.x = NaN;
+      pointer.vx = pointer.vy = 0;
     };
 
-    // each exhibit's numeral is a station on the current: it rings out once as it arrives
+    // each exhibit's heading is a station on the current: it rings out once as it arrives
     const rung = new WeakSet<Element>();
     const stations = new IntersectionObserver(
       (entries) => {
@@ -562,7 +608,6 @@ export default function FlowPath() {
         rippleOnScreen(now);
         nextAuto = now + 1.8 + rand() * 2.8;
       }
-      pointer.strength *= 0.96;
 
       gl.uniform1f(loc.count, path.count);
       gl.uniform1f(loc.len, path.length);
@@ -571,7 +616,8 @@ export default function FlowPath() {
       gl.uniform2f(loc.view, window.innerWidth, window.innerHeight);
       gl.uniform1f(loc.dpr, dpr);
       gl.uniform4fv(loc.ripple, ripples);
-      gl.uniform3f(loc.pointer, pointer.x, pointer.y, pointer.strength);
+      gl.uniform4fv(loc.gust, gusts);
+      gl.uniform2fv(loc.gustDir, gustDirs);
       gl.drawArrays(gl.POINTS, 0, total);
     };
 

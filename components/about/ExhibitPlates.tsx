@@ -2,292 +2,327 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Surface } from "@/components/about/Surface";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useReducedMotion } from "framer-motion";
+import { PanelContext, Surface } from "@/components/about/Surface";
 
 export type Exhibit = {
   id: "kiosk" | "projection" | "archive";
-  /** what the visitor does here */
-  verb: string;
-  body: string;
+  title: string;
+  /** one string per paragraph */
+  body: string[];
   href: string;
   cta: string;
-  /**
-   * Photo or video still for this station. Leave undefined to show the animated
-   * placeholder; drop a file in /public/about/ and set e.g. "/about/kiosk.jpg".
-   */
-  image?: string;
-  imageAlt?: string;
-  /** frame proportions, width / height */
-  aspect: "4 / 5" | "16 / 10";
 };
 
-// ── Placeholder motifs ───────────────────────────────────────────────────────
-// Each one hints at what the station does, so the page still reads as finished
-// before photography arrives. All animation lives in globals.css (.exhibit-*).
+/** Shared by every section heading on the page: bold Helvetica. */
+export const HEADING =
+  "font-body text-[clamp(1.8rem,3vw,2.75rem)] font-bold leading-[1.05] tracking-normal text-white";
 
-const LINE = "rgba(143,211,255,0.42)";
-const FAINT = "rgba(143,211,255,0.16)";
+const BODY = "font-body text-justify text-base leading-[1.6] text-white/70 [hyphens:none]";
 
-function KioskMotif() {
-  // a kiosk on its stand; a thermal receipt steps out of the slot, then is torn away
+// ── Pieces ───────────────────────────────────────────────────────────────────
+
+function Heading({ ex }: { ex: Exhibit }) {
   return (
-    <svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
-      <defs>
-        <radialGradient id="kiosk-pool" cx="50%" cy="88%" r="45%">
-          <stop offset="0%" stopColor="rgba(143,211,255,0.16)" />
-          <stop offset="100%" stopColor="rgba(143,211,255,0)" />
-        </radialGradient>
-        <linearGradient id="kiosk-screen" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="rgba(96,179,204,0.32)" />
-          <stop offset="100%" stopColor="rgba(96,179,204,0.06)" />
-        </linearGradient>
-        <clipPath id="kiosk-below-slot">
-          <rect x="0" y="246" width="400" height="254" />
-        </clipPath>
-      </defs>
-      <ellipse cx="200" cy="448" rx="170" ry="40" fill="url(#kiosk-pool)" />
-      {/* stand */}
-      <path d="M182 300 L176 440 M218 300 L224 440 M150 440 H250" stroke={FAINT} strokeWidth="1.2" fill="none" />
-      {/* body */}
-      <rect x="112" y="62" width="176" height="238" rx="16" stroke={LINE} strokeWidth="1.2" fill="rgba(5,7,12,0.6)" />
-      {/* screen with a prompt being typed */}
-      <rect x="132" y="84" width="136" height="104" rx="6" fill="url(#kiosk-screen)" stroke={FAINT} />
-      <rect x="146" y="104" width="78" height="4" rx="2" fill="rgba(228,230,232,0.55)" />
-      <rect x="146" y="116" width="96" height="4" rx="2" fill="rgba(228,230,232,0.3)" />
-      <rect x="146" y="150" height="3" rx="1.5" fill="rgba(228,230,232,0.6)" className="exhibit-type" />
-      <rect x="146" y="146" width="1.5" height="11" fill="#8fd3ff" className="exhibit-caret" />
-      {/* printer mouth */}
-      <rect x="150" y="238" width="100" height="8" rx="4" fill="rgba(0,0,0,0.6)" stroke={FAINT} />
-      {/* the receipt */}
-      <g clipPath="url(#kiosk-below-slot)">
-        <g className="exhibit-receipt">
-          <path
-            d="M162 96 H238 V236 l-6 6 -6 -6 -6 6 -6 -6 -6 6 -6 -6 -6 6 -6 -6 -6 6 -6 -6 -6 6 -6 -6 -6 6 Z"
-            fill="#ece6d8"
-            opacity="0.92"
-          />
-          <rect x="182" y="110" width="36" height="3" rx="1.5" fill="#1b2433" opacity="0.7" />
-          <circle cx="200" cy="134" r="10" fill="none" stroke="#1b2433" strokeOpacity="0.55" strokeDasharray="1.5 2.5" />
-          {[156, 166, 176, 186, 196, 206].map((y, i) => (
-            <rect key={y} x="172" y={y} width={[56, 48, 54, 38, 50, 30][i]} height="2.5" rx="1" fill="#1b2433" opacity="0.45" />
-          ))}
-          <rect x="186" y="220" width="28" height="2" rx="1" fill="#1b2433" opacity="0.35" />
-        </g>
-      </g>
-    </svg>
+    <Surface>
+      <h2 id={`${ex.id}-title`} className={`${HEADING} max-w-[17ch]`}>
+        {ex.title}
+      </h2>
+    </Surface>
   );
 }
 
-function ProjectionMotif() {
-  // tracked silhouette standing in luminous water; ripples spread from it and
-  // briefly uncover the thoughts hidden underneath
-  const rings = [0, 1, 2, 3];
+function Body({ ex, className = "" }: { ex: Exhibit; className?: string }) {
   return (
-    <svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
-      <defs>
-        <radialGradient id="proj-water" cx="50%" cy="55%" r="70%">
-          <stop offset="0%" stopColor="rgba(96,179,204,0.34)" />
-          <stop offset="55%" stopColor="rgba(40,110,140,0.12)" />
-          <stop offset="100%" stopColor="rgba(5,7,12,0)" />
-        </radialGradient>
-        <filter id="proj-soft" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="5" />
-        </filter>
-      </defs>
-      <rect width="640" height="400" fill="url(#proj-water)" />
-
-      {/* thoughts beneath the surface */}
-      <g fill="rgba(240,248,255,0.75)">
-        <g className="exhibit-reveal" style={{ animationDelay: "0.6s" }}>
-          <rect x="128" y="112" width="96" height="4" rx="2" />
-          <rect x="136" y="122" width="72" height="4" rx="2" opacity="0.6" />
-        </g>
-        <g className="exhibit-reveal" style={{ animationDelay: "2.4s" }}>
-          <rect x="430" y="96" width="88" height="4" rx="2" />
-          <rect x="442" y="106" width="60" height="4" rx="2" opacity="0.6" />
-        </g>
-        <g className="exhibit-reveal" style={{ animationDelay: "4.2s" }}>
-          <rect x="400" y="292" width="104" height="4" rx="2" />
-          <rect x="414" y="302" width="76" height="4" rx="2" opacity="0.6" />
-        </g>
-      </g>
-
-      {/* ripples */}
-      <g transform="translate(320 250)">
-        {rings.map((i) => (
-          <circle
-            key={i}
-            r="60"
-            fill="none"
-            stroke="rgba(200,236,255,0.7)"
-            strokeWidth="1"
-            vectorEffect="non-scaling-stroke"
-            className="exhibit-ring"
-            style={{ animationDelay: `${i * 1.5}s` }}
-          />
-        ))}
-      </g>
-
-      {/* the visitor, seen from above-ish, as the webcam sees them */}
-      <g className="exhibit-sway">
-        <path
-          d="M320 180 c-15 0 -24 12 -24 26 c0 12 6 20 12 24 c-24 6 -40 22 -44 44 l-2 30 h116 l-2 -30 c-4 -22 -20 -38 -44 -44 c6 -4 12 -12 12 -24 c0 -14 -9 -26 -24 -26 Z"
-          fill="rgba(3,6,12,0.75)"
-          filter="url(#proj-soft)"
-        />
-        {/* tracking box */}
-        <g stroke="rgba(143,211,255,0.55)" strokeWidth="1" fill="none" className="exhibit-track">
-          <path d="M256 168 v-10 h12 M384 168 v-10 h-12 M256 312 v10 h12 M384 312 v10 h-12" />
-        </g>
-      </g>
-    </svg>
-  );
-}
-
-function ArchiveMotif() {
-  // the archive in a pocket: thoughts drifting up through a phone, long after the visit
-  const cards = [0, 1, 2, 3, 4, 5];
-  return (
-    <svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
-      <defs>
-        <linearGradient id="arch-sea" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="rgba(210,227,230,0.30)" />
-          <stop offset="35%" stopColor="rgba(96,179,204,0.14)" />
-          <stop offset="100%" stopColor="rgba(5,7,12,0.2)" />
-        </linearGradient>
-        <radialGradient id="arch-pool" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="rgba(143,211,255,0.14)" />
-          <stop offset="100%" stopColor="rgba(143,211,255,0)" />
-        </radialGradient>
-        <clipPath id="arch-screen">
-          <rect x="130" y="58" width="140" height="300" rx="20" />
-        </clipPath>
-      </defs>
-
-      {/* scattered thoughts outside the phone, like a constellation */}
-      {[
-        [62, 120], [84, 188], [48, 260], [96, 330], [70, 410],
-        [332, 96], [356, 170], [318, 244], [348, 318], [326, 398],
-      ].map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r={i % 3 === 0 ? 2 : 1.3} fill="#cfeaff" className="exhibit-twinkle" style={{ animationDelay: `${i * 0.7}s` }} />
+    <Surface delay={0.15} className={`max-w-md ${className}`}>
+      {ex.body.map((para, i) => (
+        <p key={i} className={`${BODY} ${i > 0 ? "mt-4" : ""}`}>
+          {para}
+        </p>
       ))}
-
-      <rect x="120" y="44" width="160" height="328" rx="28" stroke={LINE} strokeWidth="1.2" fill="rgba(5,7,12,0.6)" />
-      <g clipPath="url(#arch-screen)">
-        <rect x="130" y="58" width="140" height="300" fill="url(#arch-sea)" />
-        <g className="exhibit-scroll">
-          {[...cards, ...cards].map((c, i) => (
-            <g key={i} transform={`translate(146 ${80 + i * 64})`}>
-              <rect width="108" height="46" rx="10" fill="rgba(240,248,255,0.07)" stroke="rgba(143,211,255,0.22)" />
-              <rect x="12" y="14" width={[70, 58, 80, 52, 66, 74][c]} height="3" rx="1.5" fill="rgba(240,248,255,0.55)" />
-              <rect x="12" y="24" width={[48, 64, 40, 60, 36, 50][c]} height="3" rx="1.5" fill="rgba(240,248,255,0.3)" />
-            </g>
-          ))}
-        </g>
-      </g>
-      <rect x="182" y="52" width="36" height="4" rx="2" fill="rgba(143,211,255,0.25)" />
-      <ellipse cx="200" cy="440" rx="150" ry="34" fill="url(#arch-pool)" />
-    </svg>
-  );
-}
-
-const MOTIFS = { kiosk: KioskMotif, projection: ProjectionMotif, archive: ArchiveMotif } as const;
-
-// ── Media frame ──────────────────────────────────────────────────────────────
-
-function PlateMedia({ ex }: { ex: Exhibit }) {
-  const Motif = MOTIFS[ex.id];
-  return (
-    <figure className="group/media">
-      <Link href={ex.href} tabIndex={-1} aria-hidden className="block">
-        <div
-          className="exhibit-frame relative overflow-hidden rounded-[2px] ring-1 ring-white/[0.07] transition-[box-shadow] duration-1000 group-hover/media:ring-[#8fd3ff]/25"
-          style={{ aspectRatio: ex.aspect }}
-        >
-          {ex.image ? (
-            <Image
-              src={ex.image}
-              alt={ex.imageAlt ?? ""}
-              fill
-              sizes="(min-width: 1024px) 58vw, 100vw"
-              className="object-cover transition-transform duration-[2400ms] ease-out group-hover/media:scale-[1.03]"
-            />
-          ) : (
-            <div className="absolute inset-0 transition-transform duration-[2400ms] ease-out group-hover/media:scale-[1.03]">
-              <Motif />
-            </div>
-          )}
-          {/* a little water light across every image, so photos sit in the room */}
-          <div aria-hidden className="exhibit-sheen pointer-events-none absolute inset-0" />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0"
-            style={{ boxShadow: "inset 0 0 120px 20px rgba(5,7,12,0.65)" }}
-          />
-        </div>
+      <Link
+        href={ex.href}
+        className="group relative isolate mt-7 inline-flex items-center overflow-hidden rounded-full border border-[#8fd3ff]/30 px-6 py-2.5 font-body text-sm text-white/85 transition-colors duration-700 hover:border-[#8fd3ff]/70 hover:text-white"
+      >
+        <span
+          aria-hidden
+          className="absolute inset-0 -z-10 rounded-full bg-[#8fd3ff]/[0.08] opacity-0 transition-opacity duration-[900ms] ease-out group-hover:opacity-100"
+        />
+        {ex.cta}
       </Link>
-    </figure>
+    </Surface>
   );
 }
 
-// ── Plate ────────────────────────────────────────────────────────────────────
+/** Every picture on the page shares this corner. */
+const ROUND = "rounded-[2px]";
 
-function PlateText({ ex }: { ex: Exhibit }) {
+/**
+ * Holds something with a fixed shape (`ratio`, width / height) at the largest
+ * size that fits its parent, never cropping it. `place` positions it in the
+ * spare room left over.
+ */
+function Fit({
+  ratio,
+  place,
+  max,
+  children,
+}: {
+  ratio: number;
+  place: string;
+  /** widest it may get, e.g. a small photo's own pixel width so it is never blown up */
+  max?: string;
+  children: ReactNode;
+}) {
+  const width = max ? `min(100cqw, ${ratio * 100}cqh, ${max})` : `min(100cqw, ${ratio * 100}cqh)`;
   return (
-    <div className="max-w-md">
-      {/* The particle stream curls around this heading (see FlowPath), so it
-          sits outside the rising animation to keep its position stable. */}
-      <div data-flow="mark" className="inline-block">
-        <Surface>
-          <h3 id={`${ex.id}-title`} className="text-4xl font-light text-white/95 sm:text-5xl">
-            {ex.verb}
-          </h3>
+    <div className="relative h-full w-full" style={{ containerType: "size" }}>
+      <div className={`absolute ${place}`} style={{ width, aspectRatio: ratio }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** A photo at its own proportions. */
+function Photo({ src, alt, sizes }: { src: string; alt: string; sizes: string }) {
+  return (
+    <div className={`exhibit-frame relative h-full w-full overflow-hidden ${ROUND}`}>
+      <Image src={src} alt={alt} fill sizes={sizes} className="object-cover" />
+      <div aria-hidden className="exhibit-sheen pointer-events-none absolute inset-0" />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{ boxShadow: "inset 0 0 80px 8px rgba(5,7,12,0.4)" }}
+      />
+    </div>
+  );
+}
+
+/** Desktop screenshot and phone side by side, the same height and not overlapping. */
+const DESKTOP = 2200 / 1306;
+const PHONE = 800 / 1616;
+const GAP = 0.06; // as a share of the row's height
+const PAIR_RATIO = DESKTOP + GAP + PHONE;
+
+function DevicePair() {
+  return (
+    <div className="flex h-full w-full items-end justify-between">
+      <div className={`relative h-full overflow-hidden ${ROUND}`} style={{ aspectRatio: DESKTOP }}>
+        <Image
+          src="/about/archive-desktop.jpg"
+          alt="The Dive Deep archive on desktop, fish-shaped thoughts drifting under the wordmark"
+          fill
+          sizes="(min-width: 1024px) 40vw, 75vw"
+          className="object-cover"
+        />
+      </div>
+      <div className={`relative h-full overflow-hidden ${ROUND}`} style={{ aspectRatio: PHONE }}>
+        <Image
+          src="/about/archive-phone.jpg"
+          alt="A thought opened in the archive on a phone, with space to add your own ripple"
+          fill
+          sizes="(min-width: 1024px) 12vw, 25vw"
+          className="object-cover"
+        />
+      </div>
+    </div>
+  );
+}
+
+// ── The three stations ───────────────────────────────────────────────────────
+// Each layout leaves one column empty on wide screens for the particle stream
+// to run down (`flowX` below, read by FlowPath). Pictures keep their own
+// proportions; on phones they sit under the text.
+
+function Grid({ ex, children }: { ex: Exhibit; children: ReactNode }) {
+  return (
+    <article
+      aria-labelledby={`${ex.id}-title`}
+      className="flex h-full flex-col gap-6 lg:grid lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-x-8"
+    >
+      {children}
+    </article>
+  );
+}
+
+/**
+ * Heading top left with the text at the column's foot. On the right, the
+ * banners visitors walk beneath hang above the kiosk they lead to.
+ */
+function Kiosk({ ex }: { ex: Exhibit }) {
+  return (
+    <Grid ex={ex}>
+      <div className="flex flex-col gap-6 lg:col-span-5 lg:justify-between">
+        <Heading ex={ex} />
+        <Body ex={ex} />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:col-span-6 lg:col-start-7">
+        {/* a cut-out, so it hangs straight in the water with no frame */}
+        <Surface delay={0.25} className="hidden min-h-0 flex-[4] lg:block">
+          <Fit ratio={1259 / 708} place="left-0 top-0">
+            <Image
+              src="/about/banners.png"
+              alt="Translucent banners hanging at the entrance, each with fragments of a local or global social movement"
+              fill
+              sizes="(min-width: 1024px) 45vw, 0px"
+              className="object-contain"
+            />
+          </Fit>
+        </Surface>
+        <Surface delay={0.35} className="min-h-[22svh] flex-1 lg:min-h-0 lg:flex-[5]">
+          <Fit ratio={1451 / 1084} place="left-0 top-0 lg:top-auto lg:bottom-0">
+            <Photo
+              src="/about/kiosk.jpg"
+              alt="The Dive Deep kiosk on its stand, a printed sticker curling from its printer"
+              sizes="(min-width: 1024px) 45vw, 100vw"
+            />
+          </Fit>
         </Surface>
       </div>
-
-      <Surface delay={0.15}>
-        <p className="mt-6 text-lg leading-[1.8] text-white/65">{ex.body}</p>
-
-        <Link
-          href={ex.href}
-          className="group mt-10 inline-flex items-center gap-4 text-[0.75rem] uppercase tracking-[0.24em] text-white/80 transition-colors duration-500 hover:text-white"
-        >
-          <span className="relative pb-1">
-            {ex.cta}
-            <span className="absolute bottom-0 left-0 h-px w-full origin-left scale-x-[0.35] bg-[#8fd3ff]/70 transition-transform duration-700 ease-out group-hover:scale-x-100" />
-          </span>
-          <span aria-hidden className="transition-transform duration-700 ease-out group-hover:translate-x-1.5">
-            →
-          </span>
-        </Link>
-      </Surface>
-    </div>
+    </Grid>
   );
 }
 
-export default function ExhibitPlates({ exhibits }: { exhibits: Exhibit[] }) {
+/**
+ * The room spans the full width between the page margins, above a row of
+ * text: heading on the left, description on the right. On wide screens a
+ * little ceiling and floor is trimmed so it fits; on phones it is shown whole.
+ */
+function Projection({ ex }: { ex: Exhibit }) {
   return (
-    <div className="flex flex-col">
-      {exhibits.map((ex, i) => {
-        const mediaFirst = i % 2 === 0; // alternate sides on wide screens
-        return (
-          <article
-            key={ex.id}
-            id={ex.id}
-            data-flow="plate"
-            data-snap
-            aria-labelledby={`${ex.id}-title`}
-            className="grid min-h-[100svh] content-center items-center gap-12 py-24 lg:grid-cols-12 lg:gap-16"
-          >
-            <div className={`lg:col-span-5 ${mediaFirst ? "lg:order-2" : "lg:order-1"}`}>
-              <PlateText ex={ex} />
+    <article aria-labelledby={`${ex.id}-title`} className="flex h-full flex-col gap-6 lg:gap-10">
+      <Surface
+        delay={0.1}
+        className="aspect-[1532/1027] shrink-0 lg:aspect-auto lg:min-h-0 lg:flex-1"
+      >
+        <div className={`exhibit-frame relative h-full w-full overflow-hidden ${ROUND}`}>
+          <Image
+            src="/about/projection.jpg"
+            alt="Visitors in the projection room as ripples uncover thoughts across the walls"
+            fill
+            sizes="100vw"
+            className="object-cover object-[50%_62%]"
+          />
+          <div aria-hidden className="exhibit-sheen pointer-events-none absolute inset-0" />
+        </div>
+      </Surface>
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-8">
+        <div className="lg:col-span-5">
+          <Heading ex={ex} />
+        </div>
+        <Body ex={ex} className="lg:col-span-5 lg:col-start-8" />
+      </div>
+    </article>
+  );
+}
+
+/**
+ * Heading and text at the top left, with the glowing light visitors tap on
+ * the way out beneath them; the archive's two screens sit low on the right.
+ */
+function Archive({ ex }: { ex: Exhibit }) {
+  return (
+    <Grid ex={ex}>
+      <div className="flex min-h-0 flex-col gap-6 lg:col-span-5 lg:gap-10">
+        <div className="flex flex-col gap-4">
+          <Heading ex={ex} />
+          <Body ex={ex} />
+        </div>
+        <Surface delay={0.25} className="hidden min-h-0 flex-1 lg:block">
+          <Fit ratio={480 / 270} place="left-0 bottom-0" max="480px">
+            <Photo
+              src="/about/exit-light.jpg"
+              alt="The glowing light at the exit, beside the wall of stickers, where visitors tap their phones to take the archive home"
+              sizes="480px"
+            />
+          </Fit>
+        </Surface>
+      </div>
+      <Surface delay={0.3} className="min-h-[24svh] flex-1 lg:col-span-6 lg:col-start-7 lg:min-h-0">
+        <Fit ratio={PAIR_RATIO} place="left-0 top-0 lg:top-auto lg:bottom-0">
+          <DevicePair />
+        </Fit>
+      </Surface>
+    </Grid>
+  );
+}
+
+const LAYOUTS = { kiosk: Kiosk, projection: Projection, archive: Archive } as const;
+/** Where the stream runs in each layout, as a share of the content width: the empty sixth column. */
+const FLOW_X = { kiosk: 0.458, projection: 0.458, archive: 0.458 } as const;
+
+/**
+ * The features hold still while the page scrolls past them: the section is one
+ * screen tall per station, its contents stick to the screen, and each screen of
+ * scroll crossfades to the next station. Invisible step markers carry the snap
+ * points, anchors (#kiosk…) and the particle stream's route.
+ */
+export default function Features({ exhibits }: { exhibits: Exhibit[] }) {
+  const still = useReducedMotion();
+  const ref = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(0);
+  const n = exhibits.length;
+
+  useEffect(() => {
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const el = ref.current;
+      if (!el) return;
+      const i = Math.round(-el.getBoundingClientRect().top / window.innerHeight);
+      setActive(Math.max(0, Math.min(n - 1, i)));
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [n]);
+
+  return (
+    <section
+      ref={ref}
+      data-flow="experience"
+      aria-label="The experience"
+      className="relative"
+      style={{ height: `${n * 100}svh` }}
+    >
+      <div aria-hidden className="about-gutter pointer-events-none absolute inset-0">
+        {exhibits.map((ex) => (
+          <div key={ex.id} id={ex.id} data-snap data-flow="plate" data-flow-x={FLOW_X[ex.id]} className="h-[100svh]" />
+        ))}
+      </div>
+
+      <div className="sticky top-0 h-[100svh] overflow-hidden">
+        {exhibits.map((ex, i) => {
+          const on = i === active;
+          const Layout = LAYOUTS[ex.id];
+          return (
+            <div
+              key={ex.id}
+              inert={!on}
+              className="about-gutter absolute inset-0 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] pt-[calc(env(safe-area-inset-top)+5.5rem)] lg:pb-14 lg:pt-[calc(env(safe-area-inset-top)+6rem)]"
+              style={{
+                opacity: on ? 1 : 0,
+                transition: still ? "opacity 300ms ease" : "opacity 900ms cubic-bezier(0.33, 1, 0.68, 1)",
+                pointerEvents: on ? "auto" : "none",
+              }}
+            >
+              <PanelContext.Provider value={on}>
+                <Layout ex={ex} />
+              </PanelContext.Provider>
             </div>
-            <Surface delay={0.15} className={`lg:col-span-7 ${mediaFirst ? "lg:order-1" : "lg:order-2"}`}>
-              <PlateMedia ex={ex} />
-            </Surface>
-          </article>
-        );
-      })}
-    </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

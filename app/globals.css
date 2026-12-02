@@ -237,6 +237,23 @@ body {
   outline: none;
 }
 
+/* ---------- Helvetica: the nav on every page, and the about page's body copy ---------- */
+.font-body {
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+/* one side margin for the about page: nav, landing copy and every panel */
+.about-gutter {
+  padding-left: calc(env(safe-area-inset-left) + 1.5rem);
+  padding-right: calc(env(safe-area-inset-right) + 1.5rem);
+}
+@media (min-width: 40rem) {
+  .about-gutter {
+    padding-left: calc(env(safe-area-inset-left) + 2rem);
+    padding-right: calc(env(safe-area-inset-right) + 2rem);
+  }
+}
+
 /* ---------- About · exhibition ---------- */
 /* film grain: a fixed, static noise tile so the dark has a surface to it */
 .about-grain {
@@ -354,4 +371,119 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .dive-count-blink { animation: none; }
+}
+
+/* ---------- Loading: the fish that swims while a page gets ready ---------- */
+.fish-loader {
+  transition: opacity 0.9s ease 0.15s, visibility 0s linear 1.05s;
+}
+.fish-loader--leaving {
+  opacity: 0;
+  visibility: hidden;
+}
+/* it glides gently back and forth on the spot, nose dipping as it goes */
+.fish-loader__fish {
+  animation: fish-loader-glide 3.6s ease-in-out infinite;
+}
+@keyframes fish-loader-glide {
+  0%, 100% { transform: translate(-10px, 2px) rotate(-1.5deg); }
+  50% { transform: translate(10px, -6px) rotate(2deg); }
+}
+/* …then darts off ahead when the page is ready */
+.fish-loader--leaving .fish-loader__fish {
+  animation: fish-loader-dart 0.9s cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
+}
+@keyframes fish-loader-dart {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  25% { transform: translate(14px, 0) scale(1); }
+  100% { transform: translate(-46vw, -10px) scale(0.85); opacity: 0; }
+}
+.fish-loader--leaving .fish-loader__stage p {
+  transition: opacity 0.4s ease;
+  opacity: 0;
+}
+.fish-loader__stage { animation: fish-loader-in 0.8s ease-out both; }
+@keyframes fish-loader-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+.fish-loader__ring {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 150%;
+  aspect-ratio: 4 / 1;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  translate: -50% -50%;
+  animation: fish-loader-ring 3.3s ease-out infinite;
+}
+@keyframes fish-loader-ring {
+  0% { transform: scale(0.2); opacity: 0; }
+  20% { opacity: 0.28; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+.fish-loader__bubble {
+  position: absolute;
+  top: 38%;
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  animation: fish-loader-bubble 2.6s ease-out infinite;
+}
+@keyframes fish-loader-bubble {
+  0% { transform: translate(0, 0) scale(0.5); opacity: 0; }
+  15% { opacity: 0.7; }
+  100% { transform: translate(-10px, -70px) scale(1.1); opacity: 0; }
+}
+.fish-loader__dots span {
+  animation: fish-loader-dot 1.4s ease-in-out infinite;
+  opacity: 0.2;
+}
+.fish-loader__dots span:nth-child(2) { animation-delay: 0.2s; }
+.fish-loader__dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes fish-loader-dot {
+  0%, 100% { opacity: 0.2; }
+  40% { opacity: 1; }
+}
+
+/* the 3D model surfaces once it has drawn, rather than popping in */
+.installation-canvas {
+  opacity: 0;
+  transform: scale(0.96) translateY(14px);
+  filter: blur(6px);
+  transition:
+    opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1.8s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 1.2s ease-out;
+}
+.installation-canvas--ready {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+/* ---------- Page transitions: each route crossfades into the next ---------- */
+::view-transition-old(.dive-page) {
+  animation: dive-page-out 0.35s ease-in both;
+}
+::view-transition-new(.dive-page) {
+  animation: dive-page-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+@keyframes dive-page-out {
+  to { opacity: 0; filter: blur(4px); }
+}
+@keyframes dive-page-in {
+  from { opacity: 0; transform: translateY(12px); filter: blur(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fish-loader__fish, .fish-loader__ring, .fish-loader__bubble, .fish-loader__dots span,
+  .fish-loader__stage, .fish-loader--leaving .fish-loader__fish {
+    animation: none;
+  }
+  .installation-canvas { transform: none; filter: none; transition: opacity 0.6s ease; }
+  ::view-transition-old(.dive-page), ::view-transition-new(.dive-page) { animation: none; }
 }

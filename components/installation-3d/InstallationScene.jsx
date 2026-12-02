@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Loader, OrbitControls, OrthographicCamera } from '@react-three/drei';
+import { OrbitControls, OrthographicCamera } from '@react-three/drei';
 import { Leva } from 'leva';
 import useLayoutControls from './useLayoutControls';
 import { derivePlan, DEG } from './geometry';
@@ -44,7 +44,7 @@ function fitZoom(layout, offset, width, height, fill) {
   return Math.min((width * fill) / (x1 - x0), (height * fill) / (y1 - y0));
 }
 
-function CameraRig({ layout, controlsRef, zoomTarget, embedded, touch }) {
+function CameraRig({ layout, controlsRef, zoomTarget, embedded, touch, bleedTop = 0, bleedLeft = 0 }) {
   const cfg = embedded ? { ...layout.camera, ...layout.camera.embedded } : layout.camera;
   // camera framing is fixed at load; "Reset camera" returns here
   const [initial] = useState(() => {
@@ -59,9 +59,33 @@ function CameraRig({ layout, controlsRef, zoomTarget, embedded, touch }) {
 
   // Embedded: fit the model to the canvas, refitting on resize until the visitor zooms themselves
   const size = useThree((s) => s.size);
+  const camera = useThree((s) => s.camera);
+  // `bleedTop` / `bleedLeft`: the share of the canvas at the top / left that sits behind other
+  // UI (a nav, copy). The model is fitted and centred in the area that remains, but still
+  // draws into the bleed when zoomed or turned.
+  const bleedPx = embedded ? size.height * bleedTop : 0;
+  const bleedXPx = embedded ? size.width * bleedLeft : 0;
   const fitted = embedded && cfg.fill
-    ? THREE.MathUtils.clamp(fitZoom(layout, cfg.offset, size.width, size.height, cfg.fill), cfg.minZoom, cfg.zoom)
+    ? THREE.MathUtils.clamp(fitZoom(layout, cfg.offset, size.width - bleedXPx, size.height - bleedPx, cfg.fill), cfg.minZoom, cfg.zoom)
     : cfg.zoom;
+  // The sideways shift eases out as the visitor zooms in past the fitted framing, so a
+  // close-up grows evenly and fills both edges of the screen together.
+  const shiftX = useRef(null);
+  useEffect(() => {
+    shiftX.current = null; // force a refresh on resize
+    if (bleedPx === 0 && bleedXPx === 0) {
+      camera.clearViewOffset();
+      camera.updateProjectionMatrix();
+    }
+  }, [camera, size.width, size.height, bleedPx, bleedXPx]);
+  useFrame(() => {
+    if (bleedPx === 0 && bleedXPx === 0) return;
+    const x = (-bleedXPx / 2) * Math.min(1, fitted / camera.zoom);
+    if (shiftX.current != null && Math.abs(x - shiftX.current) < 0.25) return;
+    shiftX.current = x;
+    camera.setViewOffset(size.width, size.height, x, -bleedPx / 2, size.width, size.height);
+    camera.updateProjectionMatrix();
+  });
   useEffect(() => {
     const controls = controlsRef.current;
     if (!embedded || !controls || zoomTarget?.current != null) return;
@@ -137,6 +161,25 @@ function Lights({ lighting }) {
   );
 }
 
+/**
+ * Mounts only once everything inside the Suspense boundary (textures included) has
+ * loaded, then waits for a couple of rendered frames so the model is really on screen
+ * before announcing it.
+ */
+function SceneReady({ onReady }) {
+  const frames = useRef(0);
+  const done = useRef(false);
+  useFrame(() => {
+    if (done.current) return;
+    frames.current += 1;
+    if (frames.current >= 3) {
+      done.current = true;
+      onReady?.();
+    }
+  });
+  return null;
+}
+
 const isTyping = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
 
 /**
@@ -144,7 +187,7 @@ const isTyping = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAR
  * full-screen: no layout panel unless ?debug, no hint bar, and no plain wheel-zoom or touch
  * capture so the page still scrolls; zoom is via +/− buttons or pinch / ctrl+scroll instead. The model itself is identical in both modes.
  */
-export default function InstallationScene({ embedded = false }) {
+export default function InstallationScene({ embedded = false, bleedTop = 0, bleedLeft = 0, ready = true, onReady }) {
   const controlsRef = useRef(null);
   const [debug, setDebug] = useState(() => {
     const flag = new URLSearchParams(window.location.search).has('debug');
@@ -206,9 +249,16 @@ export default function InstallationScene({ embedded = false }) {
       }}
     >
       <Leva hidden={!debug} collapsed={false} titleBar={{ title: 'installation layout' }} />
-      <Canvas shadows="percentage" flat dpr={[1, 2]} gl={{ antialias: true }}>
+      <Canvas
+        shadows="percentage"
+        flat
+        dpr={[1, 2]}
+        gl={{ antialias: true }}
+        // hidden until the model has drawn, then it surfaces: fading up and settling into place
+        className={`installation-canvas ${ready ? 'installation-canvas--ready' : ''}`}
+      >
         <color attach="background" args={[layout.background]} />
-        <CameraRig layout={layout} controlsRef={controlsRef} zoomTarget={zoomTarget} embedded={embedded} touch={touch} />
+        <CameraRig layout={layout} controlsRef={controlsRef} zoomTarget={zoomTarget} embedded={embedded} touch={touch} bleedTop={bleedTop} bleedLeft={bleedLeft} />
         <Lights lighting={layout.lighting} />
         <Suspense fallback={null}>
           <RoomShell layout={layout} />
@@ -216,9 +266,9 @@ export default function InstallationScene({ embedded = false }) {
           <FloorPath plan={layout.plan} {...layout.floorPath} />
           <HangingBanners banners={layout.banners} plan={layout.plan} kiosks={layout.kiosk.instances} />
           <Kiosks model={layout.kiosk} />
+          <SceneReady onReady={onReady} />
         </Suspense>
       </Canvas>
-      <Loader />
       {embedded && (
         <div className="installation-zoom" role="group" aria-label="Zoom the model">
           <button type="button" onClick={() => zoomBy(1.35)} aria-label="Zoom in">+</button>
