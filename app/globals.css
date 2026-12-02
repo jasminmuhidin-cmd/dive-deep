@@ -242,6 +242,11 @@ body {
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
+/* ---------- Geist: the about page's headings ---------- */
+.font-display {
+  font-family: var(--font-geist), "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
 /* one side margin for the about page: nav, landing copy and every panel */
 .about-gutter {
   padding-left: calc(env(safe-area-inset-left) + 1.5rem);

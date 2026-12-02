@@ -15,9 +15,9 @@ export type Exhibit = {
   cta: string;
 };
 
-/** Shared by every section heading on the page: bold Helvetica. */
+/** Shared by every section heading on the page: medium-weight Geist, tightly tracked. */
 export const HEADING =
-  "font-body text-[clamp(1.8rem,3vw,2.75rem)] font-bold leading-[1.05] tracking-normal text-white";
+  "font-display text-[clamp(1.9rem,3.1vw,2.9rem)] font-medium leading-[1.08] tracking-[-0.03em] text-white";
 
 const BODY = "font-body text-justify text-base leading-[1.6] text-white/70 [hyphens:none]";
 
@@ -226,7 +226,7 @@ function Archive({ ex }: { ex: Exhibit }) {
   return (
     <Grid ex={ex}>
       <div className="flex min-h-0 flex-col gap-6 lg:col-span-5 lg:gap-10">
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6 lg:gap-8">
           <Heading ex={ex} />
           <Body ex={ex} />
         </div>

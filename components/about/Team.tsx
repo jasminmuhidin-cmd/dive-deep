@@ -45,7 +45,7 @@ export default function Team({ members, heading }: { members: TeamMember[]; head
                 />
               </div>
 
-              <h3 className="font-body mt-6 text-xl font-bold tracking-[-0.01em] text-white">{m.name}</h3>
+              <h3 className="font-display mt-6 text-xl font-medium tracking-[-0.02em] text-white">{m.name}</h3>
               <p className="font-body mt-1 text-sm text-white/60">{m.degree}</p>
 
               <div className="font-body mt-4 flex flex-col items-center gap-1.5 text-[13px] text-white/75">

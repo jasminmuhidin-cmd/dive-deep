@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { ViewTransition } from "react";
+import { Geist } from "next/font/google";
 import "./globals.css";
 import PageLoader from "@/components/loading/PageLoader";
+
+/* the about page's headings: a clean geometric sans, self-hosted by next/font */
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
 
 export const metadata: Metadata = {
   title: "dive deep",
@@ -15,7 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" className={`${geist.variable} h-full antialiased`}>
       <body className="min-h-full">
         {/* each route crossfades into the next as you move around the site */}
         <ViewTransition default="dive-page">{children}</ViewTransition>
