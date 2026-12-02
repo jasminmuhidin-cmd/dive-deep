@@ -355,15 +355,11 @@ function Intro({
 
         {/* a little live status: how many thoughts are in the water right now */}
         <motion.p
-          className="mt-5 flex items-center gap-2 self-center rounded-full border border-current/25 py-1 pl-2.5 pr-3.5 text-[13px]"
+          className="mt-5 self-center py-1 text-[13px]"
           {...fade(0.45)}
         >
-          <span className="relative grid h-2 w-2 place-items-center" aria-hidden>
-            <span className="absolute h-full w-full animate-ping rounded-full bg-current opacity-60 motion-reduce:hidden" />
-            <span className="h-2 w-2 rounded-full bg-current" />
-          </span>
           <span className="sr-only">{count.toLocaleString()} thoughts in the water</span>
-          <span aria-hidden>
+          <span className="dive-count-blink" aria-hidden>
             <CountUp to={count} className="font-bold tabular-nums" /> thoughts in the water
           </span>
         </motion.p>

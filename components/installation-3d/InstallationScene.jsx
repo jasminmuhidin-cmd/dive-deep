@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Loader, OrbitControls, OrthographicCamera } from '@react-three/drei';
 import { Leva } from 'leva';
 import useLayoutControls from './useLayoutControls';
@@ -24,6 +24,26 @@ function planFrame(layout) {
   };
 }
 
+/**
+ * Zoom (pixels per metre) at which the whole plan — floor to wall tops — fits `fill` of the
+ * canvas when seen from `offset`. Used by the embedded view so the model scales with the screen.
+ */
+function fitZoom(layout, offset, width, height, fill) {
+  const { R, xMin, xMax } = derivePlan(layout.plan);
+  const top = Math.max(layout.curvedWall.height, layout.exitWall.height);
+  const back = new THREE.Vector3(...offset).normalize();
+  const right = new THREE.Vector3(0, 1, 0).cross(back).normalize();
+  const up = back.clone().cross(right);
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const x of [xMin, xMax]) for (const y of [0, top]) for (const z of [-R, R]) {
+    const p = new THREE.Vector3(x, y, z);
+    const u = p.dot(right);
+    const v = p.dot(up);
+    [x0, x1, y0, y1] = [Math.min(x0, u), Math.max(x1, u), Math.min(y0, v), Math.max(y1, v)];
+  }
+  return Math.min((width * fill) / (x1 - x0), (height * fill) / (y1 - y0));
+}
+
 function CameraRig({ layout, controlsRef, zoomTarget, embedded, touch }) {
   const cfg = embedded ? { ...layout.camera, ...layout.camera.embedded } : layout.camera;
   // camera framing is fixed at load; "Reset camera" returns here
@@ -36,6 +56,19 @@ function CameraRig({ layout, controlsRef, zoomTarget, embedded, touch }) {
     bounds.current = planFrame(layout);
   }, [layout]);
   const before = useRef(new THREE.Vector3());
+
+  // Embedded: fit the model to the canvas, refitting on resize until the visitor zooms themselves
+  const size = useThree((s) => s.size);
+  const fitted = embedded && cfg.fill
+    ? THREE.MathUtils.clamp(fitZoom(layout, cfg.offset, size.width, size.height, cfg.fill), cfg.minZoom, cfg.zoom)
+    : cfg.zoom;
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!embedded || !controls || zoomTarget?.current != null) return;
+    controls.object.zoom = fitted;
+    controls.object.updateProjectionMatrix();
+    controls.zoom0 = fitted; // "reset" returns to the fitted framing
+  }, [embedded, fitted, controlsRef, zoomTarget]);
 
   // Embedded zoom (buttons / pinch) eases the camera toward a target instead of jumping
   useFrame(({ camera }, dt) => {
@@ -56,7 +89,7 @@ function CameraRig({ layout, controlsRef, zoomTarget, embedded, touch }) {
 
   return (
     <>
-      <OrthographicCamera makeDefault position={initial.position} zoom={cfg.zoom} near={0.1} far={200} />
+      <OrthographicCamera makeDefault position={initial.position} zoom={fitted} near={0.1} far={200} />
       <OrbitControls
         ref={controlsRef}
         makeDefault

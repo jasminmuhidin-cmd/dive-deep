@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent, type RefObject } from "react";
 import type { Submission, ThoughtResponse } from "@/lib/types";
 import RippleChain, { type RippleNode } from "./RippleChain";
-import Ripples, { CHALK, LINE_DASH, LINE_WIDTH } from "./Ripples";
+import Ripples, { CHALK, LINE, POOL } from "./Ripples";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -192,25 +192,21 @@ export default function RippleThought({
               delay={-1.5}
               className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-white"
             />
-            {/* no hard edge: the light fades out into the water */}
-            <span className="relative block h-[168px] w-[168px] rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.3),rgba(255,255,255,0.14)_60%,rgba(255,255,255,0)_100%)] transition-[background-color] group-focus-within:bg-white/[0.06]">
+            {/* no hard edge: the light fades out into the water (168 = 256 × POOL_SHARE) */}
+            <span className={`relative block h-[168px] w-[168px] ${POOL} transition-[background-color] group-focus-within:bg-white/[0.06]`}>
               {/* where the chain's line joins the pool */}
               <span data-chain-end className="absolute left-1/2 top-1" aria-hidden />
-              {/* while you write, a ring drawn like the ripples: dashed, chalky and a little blurred */}
+              {/* while you write, a ring drawn like the ripples: the same dashed, chalky line */}
               <svg
                 viewBox="0 0 176 176"
-                className="pointer-events-none absolute -inset-1 h-[176px] w-[176px] overflow-visible text-white opacity-0 blur-[0.6px] transition-opacity duration-500 group-focus-within:opacity-80"
+                className="pointer-events-none absolute -inset-1 h-[176px] w-[176px] overflow-visible text-white opacity-0 transition-opacity duration-500 group-focus-within:opacity-100"
                 aria-hidden
               >
                 <circle
                   cx={88}
                   cy={88}
                   r={86}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={LINE_WIDTH}
-                  strokeLinecap="round"
-                  strokeDasharray={LINE_DASH.join(" ")}
+                  {...LINE}
                   filter={CHALK}
                 />
               </svg>

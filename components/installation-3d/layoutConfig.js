@@ -62,9 +62,13 @@ const layout = {
     // the orbit target is the centre of the plan; the camera sits at this offset from it
     offset: [17, 16, 14],
     zoom: 52, // pixels per metre
+    // /about hero: a low three-quarter view from the entry side, curved wall back-left,
+    // exit-wall mural back-right (as in the poster). Zoom fits the model to `fill` of the
+    // canvas, never closer than `zoom`.
     embedded: {
-      offset: [17, 11, 14],
-      zoom: 60,
+      offset: [11.5, 12.5, 18.8],
+      zoom: 70,
+      fill: 0.8,
     },
     minZoom: 18,
     maxZoom: 220,

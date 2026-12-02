@@ -137,9 +137,12 @@ export function GuideSteps({ fishRef }: { fishRef: RefObject<HTMLElement | null>
     <section
       id="dive-guide"
       aria-label="How to explore"
-      className="pb-[4svh] pl-[calc(env(safe-area-inset-left)+1.5rem)] pr-[calc(env(safe-area-inset-right)+1.5rem)]"
+      className="-mt-14 pb-[4svh] pl-[calc(env(safe-area-inset-left)+1.5rem)] pr-[calc(env(safe-area-inset-right)+1.5rem)]"
     >
-      <RippleChain nodes={GUIDE} anchorRef={fishRef} seed="guide" />
+      {/* centred under the fish; the line bends softly over to the rings */}
+      <div className="mx-auto max-w-md">
+        <RippleChain nodes={GUIDE} anchorRef={fishRef} seed="guide" follow={false} />
+      </div>
     </section>
   );
 }

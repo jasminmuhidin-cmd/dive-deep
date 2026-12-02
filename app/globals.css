@@ -100,9 +100,11 @@ body {
   50% { transform: translate(calc(var(--swim) * var(--face) * -1), var(--rise, 0px)) scaleX(calc(var(--face) * -1)); }
   96% { transform: translate(0, 0) scaleX(calc(var(--face) * -1)); }
 }
+/* a ring eases in, drifts outward and lets go slowly, fading the whole way */
 @keyframes dive-ripple {
   0% { transform: scale(0.06); opacity: 0; }
-  8% { opacity: 1; }
+  18% { opacity: 1; }
+  60% { opacity: 0.7; }
   100% { transform: scale(1); opacity: 0; }
 }
 @keyframes dive-ripple-still {
@@ -148,7 +150,7 @@ body {
   to { transform: rotate(360deg); }
 }
 @keyframes dive-current {
-  to { stroke-dashoffset: -58; }
+  to { stroke-dashoffset: -40; }
 }
 
 /* Held still (reduced motion), a swimmer rests facing its own way */
@@ -163,7 +165,7 @@ body {
   transform: scale(var(--ring, 1));
   opacity: 1;
 }
-.dive-current { animation: dive-current 5s linear infinite; }
+.dive-current { animation: dive-current 10s linear infinite; }
 .dive-orbit { animation: dive-orbit 60s linear infinite; }
 .dive-drift { animation: dive-drift var(--swim-dur, 30s) ease-in-out var(--swim-delay, 0s) infinite; }
 .dive-flipper { animation: dive-flipper 2s ease-in-out infinite; }
@@ -171,9 +173,9 @@ body {
 .dive-undulate { animation: dive-undulate 1.6s ease-in-out infinite; }
 .dive-flap { animation: dive-flap 1.6s ease-in-out infinite; }
 .dive-flap-r { animation: dive-flap-r 1.6s ease-in-out infinite; }
-.dive-ripple { animation: dive-ripple 6s cubic-bezier(0.2, 0.6, 0.4, 1) infinite; }
-.dive-ripple-once { animation: dive-ripple 2.4s cubic-bezier(0.15, 0.5, 0.35, 1) 1 both; }
-.dive-ripple-still { animation: dive-ripple-still 7s ease-in-out infinite; }
+.dive-ripple { animation: dive-ripple 11s cubic-bezier(0.3, 0.45, 0.35, 1) infinite; }
+.dive-ripple-once { animation: dive-ripple 4s cubic-bezier(0.25, 0.5, 0.35, 1) 1 both; }
+.dive-ripple-still { animation: dive-ripple-still 11s ease-in-out infinite; }
 .dive-fin { animation: dive-fin 1.4s ease-in-out infinite; }
 .dive-sway {
   animation: dive-sway 6s ease-in-out infinite;
@@ -202,16 +204,6 @@ body {
 }
 
 /* ---------- About ---------- */
-/* a thread of light slipping downward: "keep going" */
-@keyframes about-descend {
-  0% { transform: translateY(-100%); }
-  100% { transform: translateY(100%); }
-}
-.about-descend { animation: about-descend 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@media (prefers-reduced-motion: reduce) {
-  .about-descend { animation: none; }
-}
-
 /* zoom buttons on the embedded installation model (/about) */
 .installation-zoom {
   position: absolute;
@@ -243,4 +235,123 @@ body {
   color: #fff;
   background: rgba(20, 40, 60, 0.6);
   outline: none;
+}
+
+/* ---------- About · exhibition ---------- */
+/* film grain: a fixed, static noise tile so the dark has a surface to it */
+.about-grain {
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* the frame every exhibit image sits in */
+.exhibit-frame {
+  background:
+    radial-gradient(120% 90% at 50% 110%, rgba(96, 179, 204, 0.10), transparent 60%),
+    linear-gradient(180deg, #08101a, #05070c);
+}
+/* slow caustic light drifting across the frame */
+.exhibit-sheen {
+  background:
+    radial-gradient(40% 30% at 30% 20%, rgba(143, 211, 255, 0.07), transparent 70%),
+    radial-gradient(35% 25% at 70% 70%, rgba(143, 211, 255, 0.05), transparent 70%);
+  background-size: 200% 200%;
+  mix-blend-mode: screen;
+  animation: exhibit-sheen 18s ease-in-out infinite alternate;
+}
+@keyframes exhibit-sheen {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 100% 100%; }
+}
+
+/* kiosk: typing, then the receipt steps out of the printer and is torn away */
+.exhibit-type { animation: exhibit-type 8s steps(14) infinite; width: 0; }
+@keyframes exhibit-type {
+  0% { width: 0; }
+  30%, 100% { width: 92px; }
+}
+.exhibit-caret { animation: exhibit-caret 1s steps(1) infinite; }
+@keyframes exhibit-caret {
+  50% { opacity: 0; }
+}
+.exhibit-receipt { animation: exhibit-receipt 8s infinite; }
+@keyframes exhibit-receipt {
+  0%, 32% { transform: translateY(0); opacity: 1; animation-timing-function: steps(18); }
+  62% { transform: translateY(150px); opacity: 1; }
+  84% { transform: translateY(150px); opacity: 1; animation-timing-function: ease-in; }
+  96% { transform: translateY(190px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 0; }
+}
+
+/* projection: rings spreading from the visitor, thoughts surfacing as they pass */
+.exhibit-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: exhibit-ring 6s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+  opacity: 0;
+}
+@keyframes exhibit-ring {
+  0% { transform: scale(0.1, 0.07); opacity: 0.8; }
+  100% { transform: scale(5, 3.4); opacity: 0; }
+}
+.exhibit-reveal { animation: exhibit-reveal 6s ease-in-out infinite; opacity: 0; }
+@keyframes exhibit-reveal {
+  0%, 100% { opacity: 0; filter: blur(3px); }
+  25%, 45% { opacity: 1; filter: blur(0); }
+  70% { opacity: 0; filter: blur(3px); }
+}
+.exhibit-sway { animation: exhibit-sway 7s ease-in-out infinite; }
+@keyframes exhibit-sway {
+  0%, 100% { transform: translateX(-6px); }
+  50% { transform: translateX(6px); }
+}
+.exhibit-track { animation: exhibit-track 2.4s ease-in-out infinite; }
+@keyframes exhibit-track {
+  50% { opacity: 0.35; }
+}
+
+/* archive: thoughts drifting up through the phone */
+.exhibit-scroll { animation: exhibit-scroll 24s linear infinite; }
+@keyframes exhibit-scroll {
+  to { transform: translateY(-384px); }
+}
+.exhibit-twinkle { animation: exhibit-twinkle 5s ease-in-out infinite; opacity: 0.25; }
+@keyframes exhibit-twinkle {
+  50% { opacity: 0.85; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exhibit-sheen, .exhibit-type, .exhibit-caret, .exhibit-receipt, .exhibit-ring,
+  .exhibit-reveal, .exhibit-sway, .exhibit-track, .exhibit-scroll, .exhibit-twinkle {
+    animation: none;
+  }
+  /* settle on a readable frame instead */
+  .exhibit-type { width: 92px; }
+  .exhibit-receipt { transform: translateY(150px); }
+  .exhibit-reveal { opacity: 0.8; }
+  .exhibit-ring { opacity: 0.35; transform: scale(2.4, 1.6); }
+}
+
+/* ---------- About · team ---------- */
+/* the same stamp face the kiosk receipts are printed in */
+@font-face {
+  font-family: "Fresco Stamp";
+  src: url("/fonts/FrescoStamp.ttf") format("truetype");
+  font-display: swap;
+}
+.team-name {
+  font-family: "Fresco Stamp", var(--font-sans, system-ui), sans-serif;
+  text-transform: uppercase;
+}
+
+/* live count on the home screen: the text breathes softly, like a slow blink */
+@keyframes dive-count-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.dive-count-blink {
+  animation: dive-count-blink 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dive-count-blink { animation: none; }
 }

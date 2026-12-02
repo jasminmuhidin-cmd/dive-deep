@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { motion } from "framer-motion";
-import Ripples, { CHALK, LINE_DASH, LINE_WIDTH } from "./Ripples";
+import Ripples, { CHALK, LINE, POOL, POOL_SHARE, SPREAD } from "./Ripples";
 import { seeded } from "./seeded";
 
 /** Seconds between each ripple surfacing */
@@ -12,15 +12,22 @@ export type RippleNode = { key: string; content: ReactNode };
 /** Where the line passes through, and how far up and down it must hold straight there (a ring's whole row) */
 type Stop = { x: number; y: number; top: number; bottom: number };
 
-/** Each ripple sits a little left or right of the last, so the chain wanders down */
+/** Ring size in px; the column is lined up on the ring's middle */
+const RING = 56;
+/** The words beside the rings always keep at least this much room */
+const MIN_TEXT = 200;
+/** Px between a ring and its words (ml-5) */
+const TEXT_GAP = 20;
+
+/** Each ripple drifts only a little to the right of the column, so the line bends gently */
 function indent(seed: string, key: string, i: number): number {
-  return (i % 2 ? 6 : 0) + seeded(`${seed}-${key}`) * 5;
+  return (i % 2 ? 8 : 0) + seeded(`${seed}-${key}`) * 6;
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
-/** Px above and below the middle of each gap the line takes to cross over to the next ring */
-const EASE = 14;
+/** Least px above and below the middle of each gap the line takes to cross over to the next ring */
+const EASE = 18;
 
 /**
  * One smooth line down through every stop: straight down through each ring's
@@ -39,7 +46,9 @@ function waterLine(stops: Stop[]): string {
       continue;
     }
     const gap = (a.bottom + b.top) / 2;
-    const ease = Math.max(1, Math.min(EASE, gap - a.y, b.y - gap));
+    // the further it has to cross, the longer it takes, so the slope stays soft
+    const want = Math.max(EASE, Math.abs(b.x - a.x) * 0.9);
+    const ease = Math.max(1, Math.min(want, gap - a.y, b.y - gap));
     d += `L${r1(a.x)} ${r1(gap - ease)}`;
     d += `C${r1(a.x)} ${r1(gap)} ${r1(b.x)} ${r1(gap)} ${r1(b.x)} ${r1(gap + ease)}`;
     d += `L${r1(b.x)} ${r1(b.y)}`;
@@ -56,13 +65,18 @@ export default function RippleChain({
   reply,
   anchorRef,
   seed,
+  follow = true,
 }: {
   nodes: RippleNode[];
   reply?: ReactNode;
   anchorRef: RefObject<HTMLElement | null>;
   seed: string;
+  /** Line the rings up under the fish; off, they keep to the left of their own (centred) block */
+  follow?: boolean;
 }) {
   const [stops, setStops] = useState<Stop[]>([]);
+  /** Px from the left where the rings' column sits: right under the fish, as far as the words allow */
+  const [origin, setOrigin] = useState<number | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const ringRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const replyRef = useRef<HTMLSpanElement>(null);
@@ -84,7 +98,15 @@ export default function RippleChain({
       const pts: Stop[] = [];
       const point = (p: { x: number; y: number }): Stop => ({ ...p, top: p.y, bottom: p.y });
       const anchor = anchorRef.current?.getBoundingClientRect();
-      if (anchor) pts.push(point(at(anchor, 0.5, 0.8)));
+      if (anchor) {
+        if (follow) {
+          const fishX = at(anchor, 0.5, 0.8).x;
+          const most = Math.max(0, base.width - RING - TEXT_GAP - MIN_TEXT);
+          const next = Math.round(Math.min(most, Math.max(0, fishX - RING / 2)));
+          setOrigin((o) => (o !== null && Math.abs(o - next) < 2 ? o : next));
+        }
+        pts.push(point(at(anchor, 0.5, 0.8)));
+      }
       for (const el of ringRefs.current.slice(0, count)) {
         const row = el?.parentElement?.getBoundingClientRect();
         if (!el || !row) continue;
@@ -99,7 +121,10 @@ export default function RippleChain({
     const ro = new ResizeObserver(measure);
     ro.observe(wrap);
     return () => ro.disconnect();
-  }, [anchorRef, count]);
+    // re-measured once the column has moved under the fish
+  }, [anchorRef, count, origin, follow]);
+
+  const col = origin ?? 0;
 
   const d = waterLine(stops);
 
@@ -111,12 +136,7 @@ export default function RippleChain({
           <motion.path
             d={d}
             className="dive-current"
-            fill="none"
-            stroke="currentColor"
-            strokeOpacity={0.9}
-            strokeWidth={LINE_WIDTH}
-            strokeLinecap="round"
-            strokeDasharray={LINE_DASH.join(" ")}
+            {...LINE}
             filter={CHALK}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -129,7 +149,7 @@ export default function RippleChain({
         <motion.div
           key={node.key}
           className="relative flex items-center"
-          style={{ paddingLeft: `${indent(seed, node.key, i)}%` }}
+          style={{ paddingLeft: col + indent(seed, node.key, i) }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: (i + 1) * STEP, duration: 0.7 }}
@@ -140,7 +160,9 @@ export default function RippleChain({
             }}
             className="relative grid h-14 w-14 shrink-0 place-items-center text-white"
           >
-            <Ripples size={56} seed={`${seed}-${node.key}`} delay={-seeded(`${seed}-${node.key}`, 2) * 6} />
+            {/* drawn like the reply's ripple: rings spreading from a little pool of brighter water */}
+            <Ripples size={RING} seed={`${seed}-${node.key}`} delay={-seeded(`${seed}-${node.key}`, 2) * SPREAD} className="absolute inset-0" />
+            <span aria-hidden className={`block ${POOL}`} style={{ width: RING * POOL_SHARE, height: RING * POOL_SHARE }} />
           </span>
           {/* beside the rings, never under them, with room enough that the rings never reach the words */}
           <div className="ml-5 min-w-0 flex-1 py-4 leading-[1.5]">{node.content}</div>
@@ -150,7 +172,8 @@ export default function RippleChain({
       {reply && (
         <motion.div
           ref={replyWrapRef}
-          className="relative ml-[6%] mt-8 w-fit"
+          className="relative mt-8 w-fit max-w-full"
+          style={{ marginLeft: `min(${col}px, max(0px, 100% - 16rem))` }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: (count + 1) * STEP, duration: 0.7 }}
